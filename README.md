@@ -37,6 +37,14 @@ curl -fsSL https://raw.githubusercontent.com/sidharthrajaram/walle/main/install.
 macOS 13+, Apple silicon or Intel. Installs `walle` to `~/.local/bin` and the menu bar app to
 `~/Applications`, then asks two quick setup questions.
 
+**Linux (any distro):** the same command builds the Rust port in [`rust/`](rust) (needs `cargo`:
+[rustup](https://rustup.rs) or your distro's `rust` package), installs `walle` to `~/.local/bin`
+and enables a systemd user timer that patrols every 10 minutes (`walle uninstall` stops it).
+Differences from macOS: no menu bar app, TUI or `cozy` room; notifications use `notify-send`;
+open files come from `/proc` (no `lsof` needed); duplicate-merging uses reflinks and only runs on
+filesystems that support them (btrfs, XFS, bcachefs). Commands: `walle help`.
+Tests: `cargo test --manifest-path rust/Cargo.toml`.
+
 <sub>Or paste into Claude Code or Codex: <i>Install walle from https://github.com/sidharthrajaram/walle. Follow "For agents" in its README.</i> · From source: clone, then <code>./install.sh</code> (needs Xcode command line tools).</sub>
 
 ## Use
