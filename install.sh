@@ -24,7 +24,38 @@ ARGS=" $* "
 say()  { printf '  \033[38;5;172m▣\033[0m %s\n' "$*"; }
 fail() { printf '  \033[31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 
-[[ "$(uname -s)" == Darwin ]] || fail "walle is macOS only"
+if [[ "$(uname -s)" == Linux ]]; then
+  # Linux: the Rust port in rust/ (no menu bar app; the patrol is a systemd user timer).
+  if [[ "$ARGS" == *" --uninstall "* ]]; then
+    "$BIN_DIR/walle" uninstall 2>/dev/null || true
+    rm -f "$BIN_DIR/walle" "$HOME/.claude/skills/walle/SKILL.md" "$HOME/.codex/skills/walle/SKILL.md"
+    say "walle removed. your notes and history are still in ~/.walle"
+    exit 0
+  fi
+  command -v cargo >/dev/null || fail "building walle needs Rust (https://rustup.rs, or your distro's rust/cargo package)"
+  WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+  if [[ -f "${BASH_SOURCE[0]:-}" && -f "$(dirname "${BASH_SOURCE[0]}")/rust/Cargo.toml" ]]; then
+    SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  else
+    say "fetching source…"
+    git clone --depth 1 -q "https://github.com/$GH.git" "$WORK/src"; SRC="$WORK/src"
+  fi
+  say "building from source (cargo, release)…"
+  cargo build --release --quiet --manifest-path "$SRC/rust/Cargo.toml" --target-dir "$WORK/target"
+  mkdir -p "$BIN_DIR"; rm -f "$BIN_DIR/walle"; cp "$WORK/target/release/walle" "$BIN_DIR/walle"
+  say "walle → $BIN_DIR/walle"
+  case ":$PATH:" in *":$BIN_DIR:"*) ;; *) say "add $BIN_DIR to your PATH (export PATH=\"$BIN_DIR:\$PATH\")" ;; esac
+  for agent in claude codex; do
+    if [[ -d "$HOME/.$agent" && -f "$SRC/skills/walle/SKILL.md" ]]; then
+      mkdir -p "$HOME/.$agent/skills/walle"; cp "$SRC/skills/walle/SKILL.md" "$HOME/.$agent/skills/walle/SKILL.md"
+      say "skill → ~/.$agent/skills/walle"
+    fi
+  done
+  if [[ "$ARGS" != *" --no-setup "* ]]; then "$BIN_DIR/walle" install || say "patrol not enabled (no systemd user session?)"; fi
+  echo; say "next:  walle scan"; echo
+  exit 0
+fi
+[[ "$(uname -s)" == Darwin ]] || fail "walle supports macOS and Linux"
 
 if [[ "$ARGS" == *" --uninstall "* ]]; then
   launchctl bootout "gui/$(id -u)/ai.walle.bar" 2>/dev/null || true
